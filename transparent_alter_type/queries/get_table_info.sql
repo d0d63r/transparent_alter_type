@@ -21,6 +21,11 @@ select tn.table_name as name,
        v.create_views,
        v.view_acl_to_grants_params,
        v.comment_views,
+       mv.drop_mat_views,
+       mv.create_mat_views,
+       mv.create_mat_views_indexes,
+       mv.mat_view_acl_to_grants_params,
+       mv.comment_mat_views,
        f.drop_functions,
        f.create_functions,
        f.function_acl_to_grants_params,
@@ -201,6 +206,48 @@ select tn.table_name as name,
                                       )
                                       select d.ev_class
                                         from w_depend d)) v
+ cross join lateral (select coalesce(array_agg(format('create materialized view %s as %s;',
+                                                      mv.oid::regclass::text,
+                                                      pg_get_viewdef(mv.oid))
+                                               order by mv.oid),
+                                     '{}') as create_mat_views,
+                            coalesce(json_agg(json_build_object('obj_name', mv.oid::regclass,
+                                                                'obj_type', 'table',
+                                                                'acl', mv.relacl))
+                                             filter (where mv.relacl is not null),
+                                     '[]') as mat_view_acl_to_grants_params,
+                            coalesce(array_agg(format('comment on materialized view %s is %L;',
+                                                      mv.oid::regclass, d.description))
+                                              filter (where d.description is not null),
+                                     '{}') as comment_mat_views,
+                            coalesce(array_agg(format('drop materialized view %s;',
+                                                      mv.oid::regclass)
+                                               order by mv.oid desc),
+                                     '{}') as drop_mat_views,
+                            array_agg(mv.reltype) as mat_view_type_oids,
+                            array_agg((select pg_get_indexdef(indexrelid) || ';'
+                                         from pg_index
+                                        where indrelid = mv.oid)) as create_mat_views_indexes
+                       from pg_class mv
+                       left join pg_description d
+                              on d.objoid = mv.oid
+                      where mv.relkind = 'm' and
+                            mv.oid in (with recursive w_depend as (
+                                        select rw.ev_class
+                                          from pg_depend d
+                                         inner join pg_rewrite rw
+                                                 on rw.oid = d.objid
+                                         where d.refobjid = t.oid
+                                        union
+                                        select rw.ev_class
+                                          from w_depend w
+                                         inner join pg_depend d
+                                                 on d.refobjid = w.ev_class
+                                         inner join pg_rewrite rw
+                                                 on rw.oid = d.objid
+                                      )
+                                      select d.ev_class
+                                        from w_depend d)) mv
  cross join lateral (select coalesce(array_agg(pg_catalog.pg_get_functiondef(f.oid) || ';'), '{}') as create_functions,
                             coalesce(json_agg(json_build_object(
                                                 'obj_name', format('%s(%s)', f.oid::regproc, pg_get_function_identity_arguments(f.oid)),

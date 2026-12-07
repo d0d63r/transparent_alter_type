@@ -318,6 +318,7 @@ class TAT:
 
     async def drop_depend_objects(self, con):
         await con.execute('\n'.join(self.table['drop_views']))
+        await con.execute('\n'.join(self.table['drop_mat_views']))
         await con.execute('\n'.join(self.table['drop_functions']))
         if self.table['drop_constraints']:
             await self.cancel_all_autovacuum(con)
@@ -402,6 +403,15 @@ class TAT:
             for params in self.table['view_acl_to_grants_params']
         ))
         await con.execute('\n'.join(self.table['comment_views']))
+        await con.execute('\n'.join(self.table['create_mat_views']))
+        await con.execute('\n'.join(self.table['create_mat_views_indexes']))
+        await con.execute('\n'.join(
+            acl_to_grants(params['acl'],
+                          params['obj_type'],
+                          params['obj_name'])
+            for params in self.table['mat_view_acl_to_grants_params']
+        ))
+        await con.execute('\n'.join(self.table['comment_mat_views']))
         for child in self.children:
             await child.recreate_depend_objects(con)
 
