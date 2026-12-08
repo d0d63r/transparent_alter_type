@@ -225,9 +225,10 @@ select tn.table_name as name,
                                                order by mv.oid desc),
                                      '{}') as drop_mat_views,
                             array_agg(mv.reltype) as mat_view_type_oids,
-                            array_agg((select pg_get_indexdef(indexrelid) || ';'
-                                         from pg_index
-                                        where indrelid = mv.oid)) as create_mat_views_indexes
+                            coalesce(array_agg((select pg_get_indexdef(indexrelid) || ';'
+                                                  from pg_index
+                                                 where indrelid = mv.oid)),
+                                     '{}') as create_mat_views_indexes
                        from pg_class mv
                        left join pg_description d
                               on d.objoid = mv.oid
