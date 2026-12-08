@@ -208,7 +208,7 @@ select tn.table_name as name,
                                         from w_depend d)) v
  cross join lateral (select coalesce(array_agg(format('create materialized view %s as %s with no data;',
                                                       mv.oid::regclass::text,
-                                                      pg_get_viewdef(mv.oid))
+                                                      rtrim(pg_get_viewdef(mv.oid), ';'))
                                                order by mv.oid),
                                      '{}') as create_mat_views,
                             coalesce(json_agg(json_build_object('obj_name', mv.oid::regclass,
