@@ -206,7 +206,7 @@ select tn.table_name as name,
                                       )
                                       select d.ev_class
                                         from w_depend d)) v
- cross join lateral (select coalesce(array_agg(format('create materialized view %s as %s;',
+ cross join lateral (select coalesce(array_agg(format('create materialized view %s as %s with no data;',
                                                       mv.oid::regclass::text,
                                                       pg_get_viewdef(mv.oid))
                                                order by mv.oid),
